@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextGen Chat - Login</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Firebase Imports -->
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <script src="js/firebase.js" defer></script>
+</head>
+<body>
+    <!-- Universe Background -->
+    <div class="universe">
+        <div class="stars"></div>
+        <div class="stars2"></div>
+        <div class="stars3"></div>
+        <div class="comet"></div>
+        <div class="planet planet-1"></div>
+        <div class="planet planet-2"></div>
+        <div class="nebula"></div>
+    </div>
+
+    <!-- Floating Login Container -->
+    <div class="space-container">
+        <div class="floating-login">
+            <!-- Animated Header -->
+            <div class="login-header">
+                <div class="logo-glow">
+                    <div class="logo-pulse">💬</div>
+                    <h1 class="title-glow">NextGen Chat</h1>
+                </div>
+                <p class="subtitle">Connect Across the Universe</p>
+            </div>
+
+            <!-- Login Card -->
+            <div class="space-card">
+                <div class="card-glow"></div>
+                
+                <!-- Tab Navigation -->
+                <div class="space-tabs">
+                    <button class="space-tab active" data-tab="login">
+                        <span class="tab-glow">🚀 Login</span>
+                    </button>
+                    <button class="space-tab" data-tab="register">
+                        <span class="tab-glow">⭐ Register</span>
+                    </button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="login-form" class="space-form active">
+                    <div class="input-field">
+                        <div class="input-glow"></div>
+                        <input type="text" id="login-email" class="space-input" placeholder=" " required>
+                        <label class="space-label">Email Address</label>
+                        <div class="input-icon">📧</div>
+                    </div>
+
+                    <div class="input-field">
+                        <div class="input-glow"></div>
+                        <input type="password" id="login-password" class="space-input" placeholder=" " required>
+                        <label class="space-label">Password</label>
+                        <div class="input-icon">🔒</div>
+                    </div>
+
+                    <button type="submit" class="space-btn login-btn">
+                        <span class="btn-glow"></span>
+                        <span class="btn-text">Launch into Chat</span>
+                        <div class="btn-loader hidden">
+                            <div class="pulse-dots">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" class="space-form">
+                    <div class="input-field">
+                        <div class="input-glow"></div>
+                        <input type="email" id="register-email" class="space-input" placeholder=" " required>
+                        <label class="space-label">Email Address</label>
+                        <div class="input-icon">📧</div>
+                    </div>
+
+                    <div class="input-field">
+                        <div class="input-glow"></div>
+                        <input type="text" id="register-username" class="space-input" placeholder=" " required>
+                        <label class="space-label">Username</label>
+                        <div class="input-icon">👤</div>
+                    </div>
+
+                    <div class="input-field">
+                        <div class="input-glow"></div>
+                        <input type="password" id="register-password" class="space-input" placeholder=" " required>
+                        <label class="space-label">Password</label>
+                        <div class="input-icon">🔒</div>
+                    </div>
+
+                    <button type="submit" class="space-btn register-btn">
+                        <span class="btn-glow"></span>
+                        <span class="btn-text">Create Account</span>
+                        <div class="btn-loader hidden">
+                            <div class="pulse-dots">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                        </div>
+                    </button>
+                </form>
+
+                <!-- Error Message -->
+                <div id="error-msg" class="error-beam">
+                    <div class="error-icon">⚠️</div>
+                    <span class="error-text"></span>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="space-footer">
+                <p>By joining, you agree to our <a href="#" class="glow-link">Space Terms</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Particles -->
+    <div class="floating-particles">
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+        <div class="particle"></div>
+    </div>
+
+    <script>
+        // Tab Navigation
+        document.querySelectorAll('.space-tab').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+                
+                // Update active tab
+                document.querySelectorAll('.space-tab').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                // Show correct form
+                document.querySelectorAll('.space-form').forEach(form => form.classList.remove('active'));
+                document.getElementById(`${tab}-form`).classList.add('active');
+            });
+        });
+
+        // Form Submission
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleLogin();
+        });
+
+        document.getElementById('register-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            handleRegister();
+        });
+
+        // Input animations
+        document.querySelectorAll('.space-input').forEach(input => {
+            input.addEventListener('focus', () => {
+                input.parentElement.classList.add('focused');
+            });
+            
+            input.addEventListener('blur', () => {
+                if (!input.value) {
+                    input.parentElement.classList.remove('focused');
+                }
+            });
+        });
+
+        // Auth Handlers
+        async function handleLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const btn = document.querySelector('.login-btn');
+            
+            if (!email || !password) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            showLoading(btn);
+            
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                // Success animation
+                btn.classList.add('success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 1000);
+            } catch (error) {
+                showError(error.message);
+                hideLoading(btn);
+            }
+        }
+
+        async function handleRegister() {
+            const email = document.getElementById('register-email').value;
+            const username = document.getElementById('register-username').value;
+            const password = document.getElementById('register-password').value;
+            const btn = document.querySelector('.register-btn');
+            
+            if (!email || !username || !password) {
+                showError('Please fill in all fields');
+                return;
+            }
+
+            if (password.length < 6) {
+                showError('Password must be at least 6 characters');
+                return;
+            }
+
+            showLoading(btn);
+            
+            try {
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                const user = userCredential.user;
+                
+                // Update profile with username
+                await user.updateProfile({
+                    displayName: username
+                });
+
+                // Create user in database
+                await db.ref(`users/${user.uid}`).set({
+                    username: username,
+                    email: email,
+                    discriminator: Math.floor(Math.random() * 10000).toString().padStart(4, '0'),
+                    createdAt: Date.now(),
+                    avatar: null
+                });
+
+                // Success animation
+                btn.classList.add('success');
+                setTimeout(() => {
+                    window.location.href = 'dashboard.html';
+                }, 1000);
+            } catch (error) {
+                showError(error.message);
+                hideLoading(btn);
+            }
+        }
+
+        // UI Functions
+        function showLoading(button) {
+            const text = button.querySelector('.btn-text');
+            const loader = button.querySelector('.btn-loader');
+            if (text && loader) {
+                text.classList.add('hidden');
+                loader.classList.remove('hidden');
+                button.disabled = true;
+            }
+        }
+
+        function hideLoading(button) {
+            const text = button.querySelector('.btn-text');
+            const loader = button.querySelector('.btn-loader');
+            if (text && loader) {
+                text.classList.remove('hidden');
+                loader.classList.add('hidden');
+                button.disabled = false;
+            }
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error-msg');
+            const errorText = errorDiv.querySelector('.error-text');
+            errorText.textContent = message;
+            errorDiv.classList.add('show');
+            
+            setTimeout(() => {
+                errorDiv.classList.remove('show');
+            }, 5000);
+        }
+
+        // Create floating particles
+        function createParticles() {
+            const container = document.querySelector('.floating-particles');
+            for (let i = 0; i < 15; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + 'vw';
+                particle.style.animationDelay = Math.random() * 20 + 's';
+                particle.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                container.appendChild(particle);
+            }
+        }
+
+        // Initialize
+        createParticles();
+    </script>
+</body>
+</html>

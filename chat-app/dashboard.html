@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NextGen Chat - Dashboard</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-database-compat.js"></script>
+    <script src="js/firebase.js" defer></script>
+    <script src="js/dashboard.js" defer></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Server/Group Sidebar -->
+        <div class="servers-sidebar">
+            <div class="server-list">
+                <div class="server-item active" data-server="home">
+                    <div class="server-icon">💬</div>
+                </div>
+                <div class="server-item" data-server="friends">
+                    <div class="server-icon">👥</div>
+                </div>
+                <div class="server-separator"></div>
+                <!-- Dynamic servers will be added here -->
+            </div>
+            
+            <div class="server-actions">
+                <button class="server-action-btn" onclick="showCreateServerModal()" title="Server erstellen">
+                    <span>+</span>
+                </button>
+                <button class="server-action-btn" onclick="exploreServers()" title="Server entdecken">
+                    <span>🔍</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Channels & Friends Sidebar -->
+        <div class="channels-sidebar">
+            <!-- Home View -->
+            <div id="home-view" class="sidebar-view active">
+                <div class="sidebar-header">
+                    <h3>NextGen Chat</h3>
+                    <button class="sidebar-collapse" onclick="toggleSidebar()">◀</button>
+                </div>
+                
+                <div class="channel-category">
+                    <div class="category-header">
+                        <span>DIRECT MESSAGES</span>
+                        <button class="add-btn" onclick="startNewDM()">+</button>
+                    </div>
+                    <div class="channel-list" id="dm-list">
+                        <!-- DMs will be populated here -->
+                    </div>
+                </div>
+
+                <div class="channel-category">
+                    <div class="category-header">
+                        <span>CHANNELS</span>
+                        <button class="add-btn" onclick="showCreateChannelModal()">+</button>
+                    </div>
+                    <div class="channel-list" id="channel-list">
+                        <!-- Channels will be populated here -->
+                    </div>
+                </div>
+
+                <div class="user-panel">
+                    <div class="user-info">
+                        <img id="user-avatar-small" src="" alt="Avatar" class="user-avatar">
+                        <div class="user-details">
+                            <span id="username-display" class="username">Loading...</span>
+                            <span id="user-status" class="user-status">Online</span>
+                        </div>
+                    </div>
+                    <div class="user-actions">
+                        <button class="user-action-btn" onclick="toggleMute()" title="Stummschalten">🎤</button>
+                        <button class="user-action-btn" onclick="toggleDeafen()" title="Kopfhörer">🎧</button>
+                        <button class="user-action-btn" onclick="showSettings()" title="Einstellungen">⚙️</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Friends View -->
+            <div id="friends-view" class="sidebar-view">
+                <div class="sidebar-header">
+                    <h3>Freunde</h3>
+                    <button class="sidebar-collapse" onclick="toggleSidebar()">◀</button>
+                </div>
+                
+                <div class="friends-tabs">
+                    <button class="friend-tab active" data-tab="online">Online</button>
+                    <button class="friend-tab" data-tab="all">Alle</button>
+                    <button class="friend-tab" data-tab="pending">Ausstehend</button>
+                    <button class="friend-tab" data-tab="blocked">Blockiert</button>
+                </div>
+
+                <div class="friend-actions">
+                    <button class="friend-action-btn primary" onclick="showAddFriendModal()">
+                        <span>Freund hinzufügen</span>
+                    </button>
+                </div>
+
+                <div class="friends-list" id="friends-list">
+                    <!-- Friends will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            <!-- Home/Friends Header -->
+            <div class="content-header">
+                <div class="header-left">
+                    <div class="channel-info">
+                        <span class="channel-icon">#</span>
+                        <span id="channel-name" class="channel-name">willkommen</span>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="header-actions">
+                        <button class="header-btn" onclick="toggleMemberList()" title="Mitgliederliste">
+                            <span>👥</span>
+                        </button>
+                        <button class="header-btn" onclick="showInviteModal()" title="Einladen">
+                            <span>📨</span>
+                        </button>
+                        <button class="header-btn" onclick="toggleSearch()" title="Suchen">
+                            <span>🔍</span>
+                        </button>
+                        <button class="header-btn" onclick="showHelp()" title="Hilfe">
+                            <span>❓</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="chat-area">
+                <div class="welcome-message" id="welcome-message">
+                    <div class="welcome-icon">👋</div>
+                    <h2>Willkommen bei NextGen Chat!</h2>
+                    <p>Starte eine Unterhaltung, indem du einen Channel auswählst oder einen Freund anschreibst.</p>
+                </div>
+
+                <div id="messages-container" class="messages-container hidden">
+                    <div class="messages" id="messages"></div>
+                </div>
+
+                <div class="chat-input-container">
+                    <div class="typing-indicator" id="typing-indicator"></div>
+                    <div class="input-wrapper">
+                        <button class="input-action-btn" onclick="toggleEmojiPicker()">😊</button>
+                        <button class="input-action-btn" onclick="toggleAttachmentMenu()">📎</button>
+                        <input type="text" id="message-input" class="message-input" placeholder="Nachricht an #channel senden">
+                        <button class="input-action-btn" onclick="toggleGifPicker()">GIF</button>
+                        <button class="input-action-btn" onclick="toggleStickerPicker()">😀</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Members Sidebar -->
+        <div id="members-sidebar" class="members-sidebar hidden">
+            <div class="members-header">
+                <h4>MITGLIEDER - <span id="member-count">0</span></h4>
+                <button class="close-sidebar" onclick="toggleMemberList()">×</button>
+            </div>
+            <div class="members-list" id="members-list">
+                <!-- Members will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="create-channel-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Channel erstellen</h3>
+            <div class="input-group">
+                <label>Channel-Name</label>
+                <input type="text" id="new-channel-name" class="modern-input" placeholder="allgemein">
+            </div>
+            <div class="input-group">
+                <label>Beschreibung (optional)</label>
+                <input type="text" id="new-channel-desc" class="modern-input" placeholder="Was ist dieser Channel?">
+            </div>
+            <div class="modal-actions">
+                <button class="btn secondary" onclick="closeModal('create-channel-modal')">Abbrechen</button>
+                <button class="btn primary" onclick="createChannel()">Erstellen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="add-friend-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Freund hinzufügen</h3>
+            <div class="input-group">
+                <label>Benutzername#0000</label>
+                <input type="text" id="friend-username" class="modern-input" placeholder="MaxMustermann#1234">
+            </div>
+            <div class="modal-actions">
+                <button class="btn secondary" onclick="closeModal('add-friend-modal')">Abbrechen</button>
+                <button class="btn primary" onclick="sendFriendRequest()">Senden</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification System -->
+    <div id="notification-container" class="notification-container"></div>
+
+    <!-- Script for initial interactions -->
+    <script>
+        // Request notification permission
+        if ('Notification' in window) {
+            Notification.requestPermission();
+        }
+
+        // Service Worker for PWA (optional)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js');
+        }
+    </script>
+</body>
+</html>
