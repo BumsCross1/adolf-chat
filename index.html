@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Wildnis Survival - Rust-like</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #000; color: #fff; overflow: hidden;
+            user-select: none;
+        }
+        #container { width: 100vw; height: 100vh; position: relative; }
+        #gameCanvas { display: block; }
+        
+        /* Start Screen - Rust Style */
+        #startScreen { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.9), rgba(20,20,30,0.95)),
+                        url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" opacity="0.05"><path d="M0,0 L400,400 M400,0 L0,400" stroke="white" stroke-width="1"/></svg>');
+            z-index: 1000; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center;
+        }
+        .title { 
+            font-size: 4em; color: #CD7F32; margin-bottom: 10px; 
+            text-shadow: 0 0 20px rgba(205,127,50,0.5);
+            font-weight: 800; letter-spacing: 2px;
+            background: linear-gradient(to bottom, #E4B270, #CD7F32);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .subtitle { font-size: 1.2em; color: #aaa; margin-bottom: 40px; }
+        #startBtn { 
+            background: linear-gradient(to bottom, #8B4513, #A0522D);
+            color: #FFD700; border: 2px solid #CD7F32; padding: 18px 50px;
+            font-size: 1.3em; border-radius: 5px; cursor: pointer;
+            margin-top: 30px; transition: all 0.3s; 
+            box-shadow: 0 4px 15px rgba(139,69,19,0.4);
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        #startBtn:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 25px rgba(205,127,50,0.6);
+            background: linear-gradient(to bottom, #A0522D, #8B4513);
+        }
+        .key { 
+            display: inline-block; background: rgba(139,69,19,0.3); 
+            padding: 4px 12px; margin: 2px 4px; border-radius: 3px;
+            border: 1px solid #CD7F32; font-family: 'Courier New', monospace;
+            color: #FFD700; min-width: 40px; text-align: center;
+        }
+        
+        /* Game UI - Rust Inspired */
+        #statsBar {
+            position: absolute; top: 20px; left: 20px; z-index: 100;
+            background: rgba(20,20,20,0.85); padding: 15px; border-radius: 8px;
+            border: 1px solid #444; min-width: 220px; backdrop-filter: blur(10px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .stat { display: flex; align-items: center; margin-bottom: 10px; }
+        .stat-icon { width: 24px; height: 24px; margin-right: 12px; }
+        .stat-bar { flex: 1; height: 14px; background: #222; border-radius: 7px; overflow: hidden; }
+        .stat-fill { height: 100%; border-radius: 7px; transition: width 0.5s; }
+        .stat-value { margin-left: 12px; font-weight: bold; min-width: 40px; 
+                     font-family: 'Courier New', monospace; color: #FFD700; }
+        
+        #hotbar {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(20,20,20,0.9); padding: 10px 15px; border-radius: 10px;
+            border: 2px solid #555; display: flex; gap: 8px; z-index: 100;
+            backdrop-filter: blur(10px); box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+        }
+        .hotbar-slot {
+            width: 70px; height: 70px; background: rgba(40,40,40,0.8);
+            border: 2px solid #666; border-radius: 6px; display: flex;
+            flex-direction: column; justify-content: center; align-items: center;
+            position: relative; transition: all 0.2s; font-size: 24px;
+        }
+        .hotbar-slot.active { 
+            border-color: #CD7F32; box-shadow: 0 0 20px rgba(205,127,50,0.8);
+            transform: scale(1.05);
+        }
+        .hotbar-count { 
+            position: absolute; bottom: 4px; right: 6px; 
+            font-size: 14px; color: #FFD700; font-weight: bold;
+            text-shadow: 1px 1px 2px black;
+        }
+        .slot-number { 
+            position: absolute; top: 4px; left: 6px; 
+            font-size: 12px; color: #888; font-family: 'Courier New';
+        }
+        
+        #actionMessage {
+            position: absolute; top: 60%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85); padding: 12px 25px; border-radius: 8px;
+            border: 2px solid #CD7F32; color: #FFD700; z-index: 150;
+            opacity: 0; transition: opacity 0.3s; pointer-events: none;
+            font-size: 18px; text-align: center; min-width: 300px;
+            backdrop-filter: blur(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.7);
+        }
+        
+        #dayTime {
+            position: absolute; top: 20px; right: 20px; z-index: 100;
+            background: rgba(20,20,20,0.85); padding: 12px 18px; border-radius: 8px;
+            border: 1px solid #444; font-family: 'Courier New', monospace;
+            backdrop-filter: blur(10px); box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        
+        #debugInfo {
+            position: absolute; bottom: 120px; left: 20px; z-index: 100;
+            background: rgba(0,0,0,0.7); padding: 10px; border-radius: 6px;
+            border: 1px solid #444; font-family: 'Courier New', monospace;
+            font-size: 12px; color: #0f0; opacity: 0.7;
+        }
+        
+        /* Crafting Menu */
+        #craftingMenu {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(30,30,30,0.95); padding: 25px; border-radius: 10px;
+            border: 2px solid #CD7F32; z-index: 200; display: none;
+            width: 500px; max-height: 70vh; overflow-y: auto;
+            backdrop-filter: blur(15px); box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        }
+        .craft-header { 
+            color: #CD7F32; margin-bottom: 20px; text-align: center;
+            font-size: 24px; border-bottom: 2px solid #CD7F32;
+            padding-bottom: 10px;
+        }
+        .recipe-category { margin-bottom: 25px; }
+        .category-title { 
+            color: #FFD700; margin-bottom: 10px; padding-bottom: 5px;
+            border-bottom: 1px solid #555; font-size: 18px;
+        }
+        .recipe-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .recipe-item {
+            background: rgba(50,50,50,0.8); padding: 12px; border-radius: 6px;
+            border: 1px solid #666; cursor: pointer; transition: all 0.2s;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .recipe-item:hover { background: rgba(70,70,70,0.9); border-color: #CD7F32; }
+        .recipe-item.available { border-color: #4CAF50; }
+        .recipe-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .recipe-cost { font-size: 12px; color: #aaa; }
+        
+        /* Loading Screen */
+        #loadingScreen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 2000; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+        }
+        .loading-bar {
+            width: 300px; height: 20px; background: #222; border-radius: 10px;
+            margin-top: 20px; overflow: hidden; border: 1px solid #444;
+        }
+        .loading-fill {
+            height: 100%; background: linear-gradient(to right, #8B4513, #CD7F32);
+            border-radius: 10px; width: 0%; transition: width 0.3s;
+        }
+        
+        /* Crosshair */
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 20px; height: 20px; z-index: 90; pointer-events: none;
+        }
+        .crosshair-dot {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 4px; height: 4px; background: rgba(255,255,255,0.8);
+            border-radius: 50%; box-shadow: 0 0 3px rgba(0,0,0,0.8);
+        }
+        .crosshair-line {
+            position: absolute; background: rgba(255,255,255,0.6);
+            box-shadow: 0 0 2px rgba(0,0,0,0.5);
+        }
+        
+        /* Item Pickup */
+        .item-pickup {
+            position: absolute; background: rgba(0,0,0,0.8); padding: 8px 12px;
+            border-radius: 6px; border: 1px solid #CD7F32; color: #FFD700;
+            z-index: 120; pointer-events: none; font-size: 14px;
+            backdrop-filter: blur(5px); white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- Loading Screen -->
+        <div id="loadingScreen">
+            <div style="font-size: 24px; color: #CD7F32; margin-bottom: 20px;">WILDNIS SURVIVAL</div>
+            <div style="color: #aaa; margin-bottom: 10px;">Lädt Welt...</div>
+            <div class="loading-bar">
+                <div id="loadingFill" class="loading-fill"></div>
+            </div>
+        </div>
+        
+        <!-- Start Screen -->
+        <div id="startScreen" style="display: none;">
+            <div class="title">SURVIVAL</div>
+            <div class="subtitle">Ein Mensch gegen die Natur</div>
+            
+            <div style="background: rgba(30,30,30,0.7); padding: 25px; border-radius: 10px; 
+                       margin: 25px 0; max-width: 600px; border: 1px solid #444;">
+                <h3 style="color: #CD7F32; margin-bottom: 15px; text-align: center;">ÜBERLEBEN ODER STERBEN</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: left;">
+                    <div style="color: #FFD700;">• Sammle Ressourcen</div>
+                    <div style="color: #FFD700;">• Baue eine Basis</div>
+                    <div style="color: #FFD700;">• Kämpfe ums Überleben</div>
+                    <div style="color: #FFD700;">• Handle mit anderen</div>
+                    <div style="color: #FFD700;">• Entdecke die Welt</div>
+                    <div style="color: #FFD700;">• Überlebe die Nächte</div>
+                </div>
+            </div>
+            
+            <div style="color: #aaa; margin: 20px 0; max-width: 600px; font-size: 14px; line-height: 1.6;">
+                <p>Du wachst nackt und verloren in einer feindseligen Welt auf.</p>
+                <p>Sammle Ressourcen, baue Werkzeuge, errichte eine Basis.</p>
+                <p>Die Nacht ist gefährlich. Sei vorbereitet.</p>
+            </div>
+            
+            <div style="margin: 20px 0;">
+                <div style="display: flex; gap: 20px; margin-bottom: 15px;">
+                    <div><span class="key">WASD</span> Bewegung</div>
+                    <div><span class="key">Maus</span> Blick</div>
+                    <div><span class="key">E</span> Interagieren</div>
+                </div>
+                <div style="display: flex; gap: 20px;">
+                    <div><span class="key">Q</span> Bauen</div>
+                    <div><span class="key">TAB</span> Crafting</div>
+                    <div><span class="key">SHIFT</span> Sprinten</div>
+                    <div><span class="key">SPACE</span> Springen</div>
+                </div>
+            </div>
+            
+            <button id="startBtn">ÜBERLEBEN BEGINNEN</button>
+            
+            <div style="margin-top: 30px; color: #666; font-size: 12px;">
+                Ein Survival-Spiel inspiriert von Rust
+            </div>
+        </div>
+        
+        <!-- Game UI -->
+        <div id="statsBar" style="display: none;">
+            <div class="stat">
+                <div class="stat-icon">❤️</div>
+                <div class="stat-bar"><div id="healthBar" class="stat-fill" style="width: 100%; background: linear-gradient(to right, #c62828, #f44336);"></div></div>
+                <div id="healthValue" class="stat-value">100</div>
+            </div>
+            <div class="stat">
+                <div class="stat-icon">🍖</div>
+                <div class="stat-bar"><div id="hungerBar" class="stat-fill" style="width: 100%; background: linear-gradient(to right, #EF6C00, #FF9800);"></div></div>
+                <div id="hungerValue" class="stat-value">100</div>
+            </div>
+            <div class="stat">
+                <div class="stat-icon">💧</div>
+                <div class="stat-bar"><div id="thirstBar" class="stat-fill" style="width: 100%; background: linear-gradient(to right, #1565C0, #2196F3);"></div></div>
+                <div id="thirstValue" class="stat-value">100</div>
+            </div>
+            <div class="stat">
+                <div class="stat-icon">⚡</div>
+                <div class="stat-bar"><div id="staminaBar" class="stat-fill" style="width: 100%; background: linear-gradient(to right, #2E7D32, #4CAF50);"></div></div>
+                <div id="staminaValue" class="stat-value">100</div>
+            </div>
+        </div>
+        
+        <div id="hotbar" style="display: none;">
+            <!-- Hotbar slots filled by JS -->
+        </div>
+        
+        <div id="crosshair" style="display: none;">
+            <div class="crosshair-dot"></div>
+            <div class="crosshair-line" style="width: 12px; height: 2px; left: calc(50% - 16px); top: 50%;"></div>
+            <div class="crosshair-line" style="width: 12px; height: 2px; left: calc(50% + 4px); top: 50%;"></div>
+            <div class="crosshair-line" style="width: 2px; height: 12px; left: 50%; top: calc(50% - 16px);"></div>
+            <div class="crosshair-line" style="width: 2px; height: 12px; left: 50%; top: calc(50% + 4px);"></div>
+        </div>
+        
+        <div id="actionMessage"></div>
+        <div id="dayTime" style="display: none;"></div>
+        <div id="debugInfo" style="display: none;"></div>
+        
+        <!-- Crafting Menu -->
+        <div id="craftingMenu">
+            <div class="craft-header">⚒️ CRAFTING - HERSTELLUNG</div>
+            <div id="craftingContent">
+                <!-- Filled by JavaScript -->
+            </div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button onclick="toggleCrafting()" style="
+                    background: #8B4513; color: #FFD700; border: 1px solid #CD7F32;
+                    padding: 8px 20px; border-radius: 4px; cursor: pointer;
+                ">Schließen (TAB)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // ========== REALISTISCHES SURVIVAL-SPIEL - RUST STYLE ==========
+        console.log("Initialisiere Rust-like Survival Spiel...");
+        
+        const canvas = document.getElementById('gameCanvas');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const loadingFill = document.getElementById('loadingFill');
+        const startScreen = document.getElementById('startScreen');
+        const startBtn = document.getElementById('startBtn');
+        const actionMessage = document.getElementById('actionMessage');
+        
+        const THREE = window.THREE;
+        
+        // ========== PHYSIK UND REALISMUS KONSTANTEN ==========
+        const PHYSICS = {
+            GRAVITY: 9.81 * 5, // Realistische Schwerkraft
+            JUMP_FORCE: 8,
+            TERMINAL_VELOCITY: -50,
+            FRICTION: 0.9,
+            AIR_RESISTANCE: 0.98
+        };
+        
+        // ========== SPIELEINSTELLUNGEN ==========
+        const SETTINGS = {
+            DAY_LENGTH: 1200, // 20 Minuten realer Zeit für einen Tag
+            NIGHT_LENGTH: 600, // 10 Minuten für die Nacht
+            HUNGER_RATE: 0.2, // Sehr langsam
+            THIRST_RATE: 0.3,
+            STAMINA_REGEN: 15,
+            STAMINA_DRAIN: 25
+        };
+        
+        // ========== SPIELZUSTAND ==========
+        const game = {
+            started: false,
+            mouseLocked: false,
+            day: 1,
+            time: 6, // Start bei Sonnenaufgang (6 Uhr)
+            weather: 'clear',
+            temperature: 20,
+            loaded: false,
+            loadingProgress: 0
+        };
+        
+        // ========== SPIELERSTATS ==========
+        const player = {
+            health: 100,
+            maxHealth: 100,
+            hunger: 100,
+            thirst: 100,
+            stamina: 100,
+            maxStamina: 100,
+            cold: 0, // Kälte-Effekt
+            wet: 0, // Nässe-Effekt
+            
+            // Realistisches Inventar
+            inventory: {
+                wood: { count: 0, max: 1000 },
+                stone: { count: 0, max: 1000 },
+                metal: { count: 0, max: 500 },
+                cloth: { count: 0, max: 200 },
+                berries: { count: 0, max: 100, foodValue: 10 },
+                cookedMeat: { count: 0, max: 50, foodValue: 40 },
+                rawMeat: { count: 0, max: 50, foodValue: 5 },
+                water: { count: 0, max: 5, thirstValue: 30 },
+                bandage: { count: 0, max: 10, healValue: 15 }
+            },
+            
+            // Ausrüstung mit Haltbarkeit
+            equipment: {
+                hand: { type: 'hand', damage: 5, speed: 1.0 },
+                stoneAxe: null,
+                stonePickaxe: null,
+                spear: null,
+                clothing: null
+            },
+            
+            // Hotbar mit Gegenständen
+            hotbar: [
+                { type: 'hand', icon: '✊', count: 1 },
+                null,
+                null,
+                null,
+                null
+            ],
+            hotbarIndex: 0,
+            
+            // Bewegungszustand
+            velocity: new THREE.Vector3(0, 0, 0),
+            isOnGround: false,
+            isJumping: false,
+            isSwimming: false,
+            isRunning: false,
+            isCrouching: false,
+            
+            // Bau-Modus
+            isBuilding: false,
+            buildingType: null,
+            buildingPreview: null,
+            buildingRotation: 0,
+            
+            // Sammel-Modus
+            isMining: false,
+            currentResource: null,
+            miningProgress: 0
+        };
+        
+        // ========== REALISTISCHE CRAFTING-RECIPES ==========
+        const recipes = [
+            // Grundlegende Werkzeuge
+            {
+                id: 'campfire',
+                name: 'Lagerfeuer',
+                icon: '🔥',
+                category: 'survival',
+                requires: { wood: 100, stone: 20 },
+                time: 5,
+                result: { campfire: 1 }
+            },
+            {
+                id: 'stone_axe',
+                name: 'Steinaxt',
+                icon: '🪓',
+                category: 'tools',
+                requires: { wood: 200, stone: 100, cloth: 10 },
+                time: 10,
+                result: { stoneAxe: 1 },
+                durability: 100
+            },
+            {
+                id: 'stone_pickaxe',
+                name: 'Steinspitzhacke',
+                icon: '⛏️',
+                category: 'tools',
+                requires: { wood: 200, stone: 150, cloth: 10 },
+                time: 10,
+                result: { stonePickaxe: 1 },
+                durability: 80
+            },
+            {
+                id: 'spear',
+                name: 'Holzspeer',
+                icon: '🗡️',
+                category: 'weapons',
+                requires: { wood: 150, cloth: 5 },
+                time: 8,
+                result: { spear: 1 },
+                durability: 50,
+                damage: 20
+            },
+            
+            // Bauen
+            {
+                id: 'wood_wall',
+                name: 'Holzwand',
+                icon: '🧱',
+                category: 'building',
+                requires: { wood: 300 },
+                time: 15,
+                result: { woodWall: 1 }
+            },
+            {
+                id: 'wood_door',
+                name: 'Holztür',
+                icon: '🚪',
+                category: 'building',
+                requires: { wood: 200, cloth: 20 },
+                time: 12,
+                result: { woodDoor: 1 }
+            },
+            {
+                id: 'wood_floor',
+                name: 'Holzboden',
+                icon: '⬛',
+                category: 'building',
+                requires: { wood: 150 },
+                time: 8,
+                result: { woodFloor: 1 }
+            },
+            {
+                id: 'sleeping_bag',
+                name: 'Schlafsack',
+                icon: '🛌',
+                category: 'survival',
+                requires: { cloth: 100, wood: 50 },
+                time: 15,
+                result: { sleepingBag: 1 }
+            },
+            
+            // Überleben
+            {
+                id: 'bandage',
+                name: 'Verband',
+                icon: '🩹',
+                category: 'medical',
+                requires: { cloth: 10 },
+                time: 3,
+                result: { bandage: 1 }
+            },
+            {
+                id: 'cook_meat',
+                name: 'Fleisch kochen',
+                icon: '🍖',
+                category: 'food',
+                requires: { rawMeat: 1 },
+                time: 20,
+                result: { cookedMeat: 1 }
+            },
+            {
+                id: 'water_collector',
+                name: 'Wassersammler',
+                icon: '💧',
+                category: 'survival',
+                requires: { cloth: 50, wood: 100 },
+                time: 25,
+                result: { waterCollector: 1 }
+            }
+        ];
+        
+        // ========== THREE.JS VARIABLEN ==========
+        let scene, camera, renderer;
+        let playerObj, playerCamera;
+        let ground, water;
+        let trees = [], rocks = [], bushes = [], animals = [], items = [];
+        let buildings = [];
+        let keys = {};
+        let mouseX = 0, mouseY = 0;
+        let cameraRotationX = 0, cameraRotationY = 0;
+        let sunLight, moonLight, ambientLight;
+        let clock = new THREE.Clock();
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+        
+        // ========== LADEPROGRESS ==========
+        function updateLoadingProgress(progress) {
+            game.loadingProgress = progress;
+            loadingFill.style.width = `${progress}%`;
+            
+            if (progress >= 100) {
+                setTimeout(() => {
+                    loadingScreen.style.display = 'none';
+                    startScreen.style.display = 'flex';
+                }, 500);
+            }
+        }
+        
+        // ========== INITIALISIERUNG ==========
+        function init() {
+            console.log("Beginne mit der Initialisierung...");
+            
+            // Canvas Größe
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            updateLoadingProgress(10);
+            
+            // 1. SCENE MIT REALISTISCHER BELEUCHTUNG
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x87CEEB, 100, 500);
+            updateLoadingProgress(20);
+            
+            // 2. KAMERA MIT REALISTISCHEN EINSTELLUNGEN
+            camera = new THREE.PerspectiveCamera(
+                75, 
+                canvas.width / canvas.height, 
+                0.1, 
+                1000
+            );
+            camera.position.y = 1.7; // Realistische Augenhöhe
+            updateLoadingProgress(30);
+            
+            // 3. RENDERER MIT ANTI-ALIASING UND SCHATTEN
+            renderer = new THREE.WebGLRenderer({ 
+                canvas: canvas, 
+                antialias: true,
+                alpha: false,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(canvas.width, canvas.height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.autoClear = false;
+            updateLoadingProgress(40);
+            
+            // 4. DYNAMISCHE BELEUCHTUNG (TAG/NACHT)
+            setupLighting();
+            updateLoadingProgress(50);
+            
+            // 5. REALISTISCHES TERRAIN
+            createRealisticTerrain();
+            updateLoadingProgress(60);
+            
+            // 6. SPIELER MIT KÖRPER UND KAMERA
+            createRealisticPlayer();
+            updateLoadingProgress(70);
+            
+            // 7. RESSOURCEN REALISTISCH VERTEILT
+            createResources();
+            updateLoadingProgress(80);
+            
+            // 8. TIERE FÜR NAHRUNG
+            createAnimals();
+            updateLoadingProgress(90);
+            
+            // 9. UI UND STEUERUNG
+            initUI();
+            setupControls();
+            updateLoadingProgress(100);
+            
+            console.log("Initialisierung abgeschlossen!");
+            game.loaded = true;
+        }
+        
+        function setupLighting() {
+            // Sonne (bewegt sich)
+            sunLight = new THREE.DirectionalLight(0xFFF4E5, 1);
+            sunLight.position.set(100, 200, 100);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 4096;
+            sunLight.shadow.mapSize.height = 4096;
+            sunLight.shadow.camera.left = -100;
+            sunLight.shadow.camera.right = 100;
+            sunLight.shadow.camera.top = 100;
+            sunLight.shadow.camera.bottom = -100;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 500;
+            scene.add(sunLight);
+            
+            // Mond (nachts aktiv)
+            moonLight = new THREE.DirectionalLight(0x6688FF, 0);
+            moonLight.position.set(-100, 150, -100);
+            moonLight.castShadow = true;
+            scene.add(moonLight);
+            
+            // Umgebungslicht (für Schatten)
+            ambientLight = new THREE.AmbientLight(0x404040, 0.3);
+            scene.add(ambientLight);
+            
+            // Himmelslicht (für realistischere Farben)
+            const hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0x3A7C3A, 0.3);
+            scene.add(hemisphereLight);
+        }
+        
+        function createRealisticTerrain() {
+            console.log("Erstelle realistisches Terrain...");
+            
+            // Große, detaillierte Terrain-Geometrie
+            const terrainSize = 1000;
+            const terrainGeometry = new THREE.PlaneGeometry(
+                terrainSize, 
+                terrainSize, 
+                256, 
+                256
+            );
+            
+            const vertices = terrainGeometry.attributes.position;
+            
+            // Realistische Höhenkarte mit verschiedenen Geländetypen
+            for(let i = 0; i < vertices.count; i++) {
+                const x = vertices.getX(i);
+                const z = vertices.getZ(i);
+                
+                // Grundhöhe mit Rauschen
+                let height = 0;
+                
+                // Berge
+                const mountainNoise = Math.sin(x * 0.002) * Math.cos(z * 0.002) * 100;
+                height += Math.max(0, mountainNoise * 0.7);
+                
+                // Hügel
+                const hillNoise = Math.sin(x * 0.01 + z * 0.008) * 30;
+                height += hillNoise * 0.5;
+                
+                // Täler
+                const valleyNoise = Math.sin(x * 0.005) * Math.sin(z * 0.005) * 20;
+                height += valleyNoise;
+                
+                // Kleine Details
+                const detailNoise = Math.sin(x * 0.05) * Math.cos(z * 0.03) * 5;
+                height += detailNoise;
+                
+                // Zufällige Variation
+                const randomNoise = (Math.random() - 0.5) * 3;
+                height += randomNoise;
+                
+                // Meereshöhe bei 0
+                height = Math.max(-2, height);
+                
+                vertices.setY(i, height);
+            }
+            
+            terrainGeometry.computeVertexNormals();
+            
+            // Realistische Textur-Farben basierend auf Höhe
+            const colors = [];
+            for(let i = 0; i < vertices.count; i++) {
+                const y = vertices.getY(i);
+                let color;
+                
+                if(y < 0) {
+                    // Unterwasser (Sand, Algen)
+                    const depth = Math.abs(y);
+                    if(depth < 1) {
+                        color = new THREE.Color(0xC2B280); // Strandsand
+                    } else {
+                        color = new THREE.Color(0x2E5894); // Tiefes Wasser
+                    }
+                } else if(y < 5) {
+                    // Strand und flaches Land
+                    color = new THREE.Color(0xC2B280);
+                } else if(y < 20) {
+                    // Grasland (verschiedene Grüntöne)
+                    const grassTypes = [0x4CAF50, 0x7CB342, 0x558B2F, 0x33691E];
+                    const randomGrass = grassTypes[Math.floor(Math.random() * grassTypes.length)];
+                    color = new THREE.Color(randomGrass);
+                } else if(y < 50) {
+                    // Wald (dunkleres Grün)
+                    color = new THREE.Color(0x2E7D32);
+                } else if(y < 100) {
+                    // Felsiger Boden
+                    const rockTypes = [0x757575, 0x616161, 0x424242];
+                    const randomRock = rockTypes[Math.floor(Math.random() * rockTypes.length)];
+                    color = new THREE.Color(randomRock);
+                } else {
+                    // Schnee auf Bergen
+                    color = new THREE.Color(0xFFFFFF);
+                }
+                
+                colors.push(color.r, color.g, color.b);
+            }
+            
+            terrainGeometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            
+            const terrainMaterial = new THREE.MeshLambertMaterial({ 
+                vertexColors: true,
+                side: THREE.DoubleSide,
+                flatShading: false
+            });
+            
+            ground = new THREE.Mesh(terrainGeometry, terrainMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            ground.castShadow = false;
+            scene.add(ground);
+            
+            // Kollisionsbox für das Terrain
+            ground.geometry.computeBoundingBox();
+            
+            // Wasser-Ebene
+            const waterGeometry = new THREE.PlaneGeometry(terrainSize + 200, terrainSize + 200);
+            const waterMaterial = new THREE.MeshPhongMaterial({
+                color: 0x1A5F9B,
+                transparent: true,
+                opacity: 0.8,
+                shininess: 100
+            });
+            
+            water = new THREE.Mesh(waterGeometry, waterMaterial);
+            water.rotation.x = -Math.PI / 2;
+            water.position.y = -1.5; // Unter dem Terrain
+            scene.add(water);
+            
+            console.log("Terrain erstellt");
+        }
+        
+        function createRealisticPlayer() {
+            console.log("Erstelle realistischen Spieler...");
+            
+            // Spieler-Körpergruppe
+            playerObj = new THREE.Group();
+            
+            // Körper (unsichtbar, nur für Kollisionen)
+            const bodyGeometry = new THREE.CapsuleGeometry(0.3, 1.6, 8, 16);
+            const bodyMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0xFF0000,
+                visible: false // Unsichtbar, da First-Person
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.8;
+            playerObj.add(body);
+            
+            // Kamera als Kopf
+            playerCamera = camera;
+            playerCamera.position.y = 1.7; // Realistische Augenhöhe
+            playerObj.add(playerCamera);
+            
+            scene.add(playerObj);
+            
+            // Startposition auf dem Terrain
+            playerObj.position.set(0, 50, 0); // Auf einem Berg starten
+            playerObj.rotation.y = Math.PI; // Nach Süden schauen
+            
+            console.log("Spieler erstellt");
+        }
+        
+        function createResources() {
+            console.log("Platziere Ressourcen...");
+            
+            // Bäume in Wäldern
+            createTreeClusters(15, 20, 30); // 15 Haine mit 20-30 Bäumen
+            
+            // Felsen in Gruppen
+            createRockFormations(10, 5, 15); // 10 Formationen mit 5-15 Felsen
+            
+            // Büsche mit Beeren
+            createBerryBushes(50);
+            
+            // Verstreute einzelne Ressourcen
+            createScatteredResources(100);
+            
+            console.log("Ressourcen platziert");
+        }
+        
+        function createTreeClusters(numClusters, minTrees, maxTrees) {
+            for(let c = 0; c < numClusters; c++) {
+                // Cluster-Position
+                const clusterX = (Math.random() - 0.5) * 800;
+                const clusterZ = (Math.random() - 0.5) * 800;
+                const clusterHeight = getTerrainHeight(clusterX, clusterZ);
+                
+                // Nur in geeigneter Höhe (keine Bäume im Wasser oder auf Bergen)
+                if(clusterHeight > 5 && clusterHeight < 80) {
+                    const numTrees = minTrees + Math.floor(Math.random() * (maxTrees - minTrees));
+                    
+                    for(let i = 0; i < numTrees; i++) {
+                        // Position im Cluster-Radius
+                        const angle = Math.random() * Math.PI * 2;
+                        const distance = Math.random() * 40;
+                        const x = clusterX + Math.cos(angle) * distance;
+                        const z = clusterZ + Math.sin(angle) * distance;
+                        
+                        const height = getTerrainHeight(x, z);
+                        if(height > 5 && height < 60) {
+                            const tree = createDetailedTree();
+                            tree.position.set(x, height, z);
+                            
+                            // Realistische Größenvariation
+                            const scale = 0.8 + Math.random() * 0.6;
+                            tree.scale.set(scale, scale, scale);
+                            
+                            // Zufällige Rotation
+                            tree.rotation.y = Math.random() * Math.PI * 2;
+                            
+                            scene.add(tree);
+                            
+                            trees.push({
+                                mesh: tree,
+                                health: 200,
+                                type: 'tree',
+                                wood: 100 + Math.floor(Math.random() * 200),
+                                respawnTime: 300 // 5 Minuten
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        
+        function createDetailedTree() {
+            const group = new THREE.Group();
+            
+            // Stamm mit Rindenstruktur
+            const trunkHeight = 4 + Math.random() * 3;
+            const trunkRadiusBottom = 0.4 + Math.random() * 0.3;
+            const trunkRadiusTop = trunkRadiusBottom * 0.7;
+            
+            const trunkGeometry = new THREE.CylinderGeometry(
+                trunkRadiusTop, 
+                trunkRadiusBottom, 
+                trunkHeight, 
+                12
+            );
+            
+            // Rinden-Textur simulieren
+            const trunkMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x8B4513,
+                flatShading: true
+            });
+            
+            const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            trunk.position.y = trunkHeight / 2;
+            group.add(trunk);
+            
+            // Äste
+            const numBranches = 4 + Math.floor(Math.random() * 4);
+            for(let i = 0; i < numBranches; i++) {
+                const branchHeight = trunkHeight * (0.4 + Math.random() * 0.4);
+                const branchLength = 1 + Math.random() * 2;
+                const branchAngle = (i / numBranches) * Math.PI * 2;
+                
+                const branchGeometry = new THREE.CylinderGeometry(
+                    0.1, 
+                    0.15, 
+                    branchLength, 
+                    6
+                );
+                
+                const branch = new THREE.Mesh(branchGeometry, trunkMaterial);
+                branch.position.y = branchHeight;
+                branch.position.x = Math.cos(branchAngle) * trunkRadiusBottom * 1.2;
+                branch.position.z = Math.sin(branchAngle) * trunkRadiusBottom * 1.2;
+                branch.rotation.z = Math.PI / 2;
+                branch.rotation.y = branchAngle;
+                branch.castShadow = true;
+                group.add(branch);
+            }
+            
+            // Laubkrone (mehrere Schichten für realistischeres Aussehen)
+            const foliageLayers = 3 + Math.floor(Math.random() * 2);
+            const foliageColors = [0x2E7D32, 0x388E3C, 0x43A047, 0x4CAF50];
+            
+            for(let layer = 0; layer < foliageLayers; layer++) {
+                const layerRadius = 1.5 - (layer * 0.3);
+                const layerHeight = trunkHeight + (layer * 1.2);
+                const layerDensity = 8 + layer * 2;
+                
+                const foliageGeometry = new THREE.SphereGeometry(
+                    layerRadius, 
+                    layerDensity, 
+                    layerDensity
+                );
+                
+                const foliageMaterial = new THREE.MeshLambertMaterial({ 
+                    color: foliageColors[layer % foliageColors.length],
+                    flatShading: false
+                });
+                
+                const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
+                foliage.position.y = layerHeight;
+                foliage.castShadow = true;
+                group.add(foliage);
+            }
+            
+            return group;
+        }
+        
+        function createRockFormations(numFormations, minRocks, maxRocks) {
+            for(let f = 0; f < numFormations; f++) {
+                const formationX = (Math.random() - 0.5) * 800;
+                const formationZ = (Math.random() - 0.5) * 800;
+                const formationHeight = getTerrainHeight(formationX, formationZ);
+                
+                // Felsen nur in felsigen Gebieten
+                if(formationHeight > 30 && formationHeight < 120) {
+                    const numRocks = minRocks + Math.floor(Math.random() * (maxRocks - minRocks));
+                    
+                    for(let i = 0; i < numRocks; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const distance = Math.random() * 15;
+                        const x = formationX + Math.cos(angle) * distance;
+                        const z = formationZ + Math.sin(angle) * distance;
+                        
+                        const height = getTerrainHeight(x, z);
+                        if(height > 25) {
+                            const rock = createDetailedRock();
+                            rock.position.set(x, height, z);
+                            
+                            // Realistische Größe und Rotation
+                            const scale = 0.5 + Math.random() * 1.5;
+                            rock.scale.set(scale, scale, scale);
+                            rock.rotation.x = Math.random() * Math.PI;
+                            rock.rotation.y = Math.random() * Math.PI * 2;
+                            rock.rotation.z = Math.random() * Math.PI;
+                            
+                            scene.add(rock);
+                            
+                            rocks.push({
+                                mesh: rock,
+                                health: 300,
+                                type: 'rock',
+                                stone: 50 + Math.floor(Math.random() * 150),
+                                metal: Math.random() < 0.3 ? 10 + Math.floor(Math.random() * 40) : 0,
+                                respawnTime: 600 // 10 Minuten
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        
+        function createDetailedRock() {
+            const group = new THREE.Group();
+            
+            // Hauptfelsen
+            const rockSize = 1 + Math.random() * 1.5;
+            const rockGeometry = new THREE.DodecahedronGeometry(rockSize, 1);
+            
+            // Zufällige Verformung für natürliches Aussehen
+            const vertices = rockGeometry.attributes.position;
+            for(let i = 0; i < vertices.count; i++) {
+                const x = vertices.getX(i) + (Math.random() - 0.5) * 0.3;
+                const y = vertices.getY(i) + (Math.random() - 0.5) * 0.3;
+                const z = vertices.getZ(i) + (Math.random() - 0.5) * 0.3;
+                vertices.setX(i, x);
+                vertices.setY(i, y);
+                vertices.setZ(i, z);
+            }
+            rockGeometry.computeVertexNormals();
+            
+            const rockMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x757575,
+                flatShading: true
+            });
+            
+            const mainRock = new THREE.Mesh(rockGeometry, rockMaterial);
+            mainRock.castShadow = true;
+            mainRock.receiveShadow = true;
+            group.add(mainRock);
+            
+            // Kleinere Felsen drumherum
+            const smallRocks = 2 + Math.floor(Math.random() * 4);
+            for(let i = 0; i < smallRocks; i++) {
+                const smallRock = new THREE.Mesh(
+                    rockGeometry.clone(),
+                    rockMaterial
+                );
+                
+                const smallScale = 0.2 + Math.random() * 0.4;
+                smallRock.scale.set(smallScale, smallScale, smallScale);
+                
+                smallRock.position.set(
+                    (Math.random() - 0.5) * 2,
+                    (Math.random() - 0.5) * 0.5,
+                    (Math.random() - 0.5) * 2
+                );
+                
+                smallRock.castShadow = true;
+                group.add(smallRock);
+            }
+            
+            return group;
+        }
+        
+        function createBerryBushes(count) {
+            for(let i = 0; i < count; i++) {
+                const x = (Math.random() - 0.5) * 900;
+                const z = (Math.random() - 0.5) * 900;
+                const height = getTerrainHeight(x, z);
+                
+                // Büsche nur in niedrigen, grünen Gebieten
+                if(height > 5 && height < 40) {
+                    const bush = createDetailedBush();
+                    bush.position.set(x, height, z);
+                    
+                    const scale = 0.5 + Math.random() * 0.7;
+                    bush.scale.set(scale, scale, scale);
+                    bush.rotation.y = Math.random() * Math.PI * 2;
+                    
+                    scene.add(bush);
+                    
+                    bushes.push({
+                        mesh: bush,
+                        health: 50,
+                        type: 'bush',
+                        berries: 3 + Math.floor(Math.random() * 7),
+                        fiber: 5 + Math.floor(Math.random() * 10),
+                        respawnTime: 180 // 3 Minuten
+                    });
+                }
+            }
+        }
+        
+        function createDetailedBush() {
+            const group = new THREE.Group();
+            
+            // Buschbasis
+            const bushGeometry = new THREE.SphereGeometry(0.8, 8, 8);
+            const bushMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x2E7D32,
+                flatShading: true
+            });
+            
+            const bush = new THREE.Mesh(bushGeometry, bushMaterial);
+            bush.castShadow = true;
+            bush.position.y = 0.6;
+            group.add(bush);
+            
+            // Beeren
+            const numBerries = 5 + Math.floor(Math.random() * 10);
+            const berryGeometry = new THREE.SphereGeometry(0.08, 4, 4);
+            const berryMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0xFF4081,
+                flatShading: true
+            });
+            
+            for(let i = 0; i < numBerries; i++) {
+                const berry = new THREE.Mesh(berryGeometry, berryMaterial);
+                
+                const angle = Math.random() * Math.PI * 2;
+                const distance = 0.3 + Math.random() * 0.5;
+                const height = 0.8 + Math.random() * 0.4;
+                
+                berry.position.set(
+                    Math.cos(angle) * distance,
+                    height,
+                    Math.sin(angle) * distance
+                );
+                
+                berry.castShadow = true;
+                group.add(berry);
+            }
+            
+            return group;
+        }
+        
+        function createScatteredResources(count) {
+            // Metallvorkommen
+            for(let i = 0; i < count / 10; i++) {
+                const x = (Math.random() - 0.5) * 900;
+                const z = (Math.random() - 0.5) * 900;
+                const height = getTerrainHeight(x, z);
+                
+                if(height > 50) { // Metall in Bergen
+                    const metalNode = createMetalNode();
+                    metalNode.position.set(x, height + 0.5, z);
+                    scene.add(metalNode);
+                    
+                    rocks.push({
+                        mesh: metalNode,
+                        health: 400,
+                        type: 'metal',
+                        metal: 100 + Math.floor(Math.random() * 200),
+                        stone: 20 + Math.floor(Math.random() * 50),
+                        respawnTime: 1200 // 20 Minuten
+                    });
+                }
+            }
+        }
+        
+        function createMetalNode() {
+            const geometry = new THREE.OctahedronGeometry(1, 1);
+            const material = new THREE.MeshLambertMaterial({ 
+                color: 0x7D7D7D,
+                emissive: 0x222222,
+                flatShading: true
+            });
+            
+            const metal = new THREE.Mesh(geometry, material);
+            metal.castShadow = true;
+            return metal;
+        }
+        
+        function createAnimals() {
+            console.log("Platziere Tiere...");
+            
+            // Hirsche
+            for(let i = 0; i < 20; i++) {
+                const x = (Math.random() - 0.5) * 800;
+                const z = (Math.random() - 0.5) * 800;
+                const height = getTerrainHeight(x, z);
+                
+                if(height > 10 && height < 60) {
+                    const deer = createDeer();
+                    deer.position.set(x, height, z);
+                    scene.add(deer);
+                    
+                    animals.push({
+                        mesh: deer,
+                        type: 'deer',
+                        health: 100,
+                        food: 50,
+                        leather: 20,
+                        state: 'grazing', // grazing, fleeing, dead
+                        speed: 3 + Math.random() * 2
+                    });
+                }
+            }
+            
+            // Wildschweine
+            for(let i = 0; i < 15; i++) {
+                const x = (Math.random() - 0.5) * 800;
+                const z = (Math.random() - 0.5) * 800;
+                const height = getTerrainHeight(x, z);
+                
+                if(height > 5 && height < 40) {
+                    const boar = createBoar();
+                    boar.position.set(x, height, z);
+                    scene.add(boar);
+                    
+                    animals.push({
+                        mesh: boar,
+                        type: 'boar',
+                        health: 150,
+                        food: 70,
+                        leather: 15,
+                        aggressive: true,
+                        state: 'grazing',
+                        speed: 2 + Math.random() * 1.5
+                    });
+                }
+            }
+            
+            console.log("Tiere platziert");
+        }
+        
+        function createDeer() {
+            const group = new THREE.Group();
+            
+            // Körper
+            const bodyGeometry = new THREE.CylinderGeometry(0.2, 0.25, 0.8, 8);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x8B4513,
+                flatShading: true
+            });
+            
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.4;
+            body.castShadow = true;
+            group.add(body);
+            
+            // Kopf
+            const headGeometry = new THREE.SphereGeometry(0.15, 6, 6);
+            const head = new THREE.Mesh(headGeometry, bodyMaterial);
+            head.position.set(0, 0.6, 0.4);
+            head.castShadow = true;
+            group.add(head);
+            
+            // Beine
+            const legGeometry = new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6);
+            const positions = [[-0.15, 0.2, -0.2], [0.15, 0.2, -0.2], 
+                               [-0.15, 0.2, 0.2], [0.15, 0.2, 0.2]];
+            
+            positions.forEach(pos => {
+                const leg = new THREE.Mesh(legGeometry, bodyMaterial);
+                leg.position.set(pos[0], pos[1], pos[2]);
+                leg.castShadow = true;
+                group.add(leg);
+            });
+            
+            // Geweih (nur bei männlichen Tieren, 50% Chance)
+            if(Math.random() > 0.5) {
+                const antlerGeometry = new THREE.ConeGeometry(0.03, 0.2, 4);
+                const antlerMaterial = new THREE.MeshLambertMaterial({ 
+                    color: 0x8B4513,
+                    flatShading: true
+                });
+                
+                const leftAntler = new THREE.Mesh(antlerGeometry, antlerMaterial);
+                leftAntler.position.set(-0.08, 0.7, 0.4);
+                leftAntler.rotation.z = -0.3;
+                group.add(leftAntler);
+                
+                const rightAntler = new THREE.Mesh(antlerGeometry, antlerMaterial);
+                rightAntler.position.set(0.08, 0.7, 0.4);
+                rightAntler.rotation.z = 0.3;
+                group.add(rightAntler);
+            }
+            
+            return group;
+        }
+        
+        function createBoar() {
+            const group = new THREE.Group();
+            
+            // Körper (dicker als Hirsch)
+            const bodyGeometry = new THREE.CylinderGeometry(0.25, 0.3, 0.7, 8);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x5D4037,
+                flatShading: true
+            });
+            
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 0.35;
+            body.castShadow = true;
+            group.add(body);
+            
+            // Kopf
+            const headGeometry = new THREE.SphereGeometry(0.18, 6, 6);
+            const head = new THREE.Mesh(headGeometry, bodyMaterial);
+            head.position.set(0, 0.5, 0.35);
+            head.castShadow = true;
+            group.add(head);
+            
+            // Schnauze
+            const snoutGeometry = new THREE.CylinderGeometry(0.1, 0.12, 0.3, 6);
+            const snout = new THREE.Mesh(snoutGeometry, bodyMaterial);
+            snout.position.set(0, 0.5, 0.55);
+            snout.castShadow = true;
+            group.add(snout);
+            
+            // Stoßzähne
+            const tuskGeometry = new THREE.ConeGeometry(0.02, 0.1, 4);
+            const tuskMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0xFFFFFF,
+                flatShading: true
+            });
+            
+            const leftTusk = new THREE.Mesh(tuskGeometry, tuskMaterial);
+            leftTusk.position.set(-0.05, 0.45, 0.65);
+            leftTusk.rotation.x = Math.PI / 6;
+            group.add(leftTusk);
+            
+            const rightTusk = new THREE.Mesh(tuskGeometry, tuskMaterial);
+            rightTusk.position.set(0.05, 0.45, 0.65);
+            rightTusk.rotation.x = Math.PI / 6;
+            group.add(rightTusk);
+            
+            // Beine (kürzer und dicker)
+            const legGeometry = new THREE.CylinderGeometry(0.07, 0.07, 0.3, 6);
+            const legPositions = [[-0.2, 0.15, -0.15], [0.2, 0.15, -0.15], 
+                                  [-0.2, 0.15, 0.15], [0.2, 0.15, 0.15]];
+            
+            legPositions.forEach(pos => {
+                const leg = new THREE.Mesh(legGeometry, bodyMaterial);
+                leg.position.set(pos[0], pos[1], pos[2]);
+                leg.castShadow = true;
+                group.add(leg);
+            });
+            
+            return group;
+        }
+        
+        function initUI() {
+            console.log("Initialisiere UI...");
+            
+            // Hotbar erstellen
+            const hotbar = document.getElementById('hotbar');
+            for(let i = 0; i < 5; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'hotbar-slot';
+                slot.innerHTML = `
+                    <div class="slot-number">${i + 1}</div>
+                    <div class="hotbar-count"></div>
+                `;
+                
+                // Klick-Event für Hotbar
+                slot.addEventListener('click', () => {
+                    selectHotbarSlot(i);
+                });
+                
+                hotbar.appendChild(slot);
+            }
+            
+            // Crafting-Menü initialisieren
+            updateCraftingMenu();
+            
+            // Crosshair anzeigen
+            document.getElementById('crosshair').style.display = 'block';
+            
+            console.log("UI initialisiert");
+        }
+        
+        function setupControls() {
+            console.log("Richte Steuerung ein...");
+            
+            // Start-Button
+            startBtn.addEventListener('click', () => {
+                startScreen.style.display = 'none';
+                game.started = true;
+                
+                // UI anzeigen
+                document.getElementById('statsBar').style.display = 'block';
+                document.getElementById('hotbar').style.display = 'flex';
+                document.getElementById('dayTime').style.display = 'block';
+                document.getElementById('crosshair').style.display = 'block';
+                
+                canvas.focus();
+                showActionMessage("Du wachst in der Wildnis auf. Überlebe!", 5000);
+            });
+            
+            // Tastatur-Steuerung
+            document.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                keys[key] = true;
+                
+                // Verhindere Standardverhalten bei bestimmten Tasten
+                if(['tab', ' '].includes(key)) {
+                    e.preventDefault();
+                }
+                
+                // Hotbar-Auswahl (1-5)
+                if(key >= '1' && key <= '5') {
+                    const index = parseInt(key) - 1;
+                    selectHotbarSlot(index);
+                }
+                
+                // Spezialaktionen
+                switch(key) {
+                    case 'tab':
+                        toggleCrafting();
+                        break;
+                    case 'q':
+                        toggleBuildingMode();
+                        break;
+                    case 'e':
+                        interactWithObject();
+                        break;
+                    case 'shift':
+                        if(player.stamina > 10 && player.isOnGround) {
+                            player.isRunning = true;
+                        }
+                        break;
+                    case 'control':
+                        player.isCrouching = true;
+                        break;
+                    case 'r':
+                        if(player.isBuilding) {
+                            player.buildingRotation += Math.PI / 2;
+                        }
+                        break;
+                }
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                const key = e.key.toLowerCase();
+                keys[key] = false;
+                
+                switch(key) {
+                    case 'shift':
+                        player.isRunning = false;
+                        break;
+                    case 'control':
+                        player.isCrouching = false;
+                        break;
+                }
+            });
+            
+            // Maus-Steuerung
+            canvas.addEventListener('click', () => {
+                if(game.started && !game.mouseLocked) {
+                    canvas.requestPointerLock();
+                }
+            });
+            
+            document.addEventListener('pointerlockchange', () => {
+                game.mouseLocked = document.pointerLockElement === canvas;
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if(!game.mouseLocked) return;
+                
+                const movementX = e.movementX || 0;
+                const movementY = e.movementY || 0;
+                
+                cameraRotationY -= movementX * 0.002;
+                cameraRotationX -= movementY * 0.002;
+                
+                // Begrenze vertikale Drehung
+                cameraRotationX = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, cameraRotationX));
+            });
+            
+            // Fenstergrößenänderung
+            window.addEventListener('resize', () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                camera.aspect = canvas.width / canvas.height;
+                camera.updateProjectionMatrix();
+                renderer.setSize(canvas.width, canvas.height);
+            });
+            
+            console.log("Steuerung eingerichtet");
+        }
+        
+        // ========== PHYSIK-FUNKTIONEN ==========
+        function updatePhysics(deltaTime) {
+            if(!game.mouseLocked || !game.started) return;
+            
+            // Realistische Geschwindigkeitsberechnung
+            let moveSpeed = 2.5; // Grundgeschwindigkeit (realistisches Gehen)
+            
+            if(player.isRunning) {
+                moveSpeed = 5.0; // Sprinten
+            }
+            if(player.isCrouching) {
+                moveSpeed = 1.5; // Schleichen
+            }
+            
+            // Berechne Bewegungsrichtung
+            const forward = new THREE.Vector3(0, 0, -1);
+            forward.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraRotationY);
+            
+            const right = new THREE.Vector3(1, 0, 0);
+            right.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraRotationY);
+            
+            // Bewegungsvektor
+            const moveVector = new THREE.Vector3(0, 0, 0);
+            
+            if(keys['w']) moveVector.add(forward);
+            if(keys['s']) moveVector.sub(forward);
+            if(keys['a']) moveVector.sub(right);
+            if(keys['d']) moveVector.add(right);
+            
+            // Normalisiere diagonale Bewegung
+            if(moveVector.length() > 0) {
+                moveVector.normalize();
+                
+                // Wende Geschwindigkeit an
+                const speedMultiplier = moveSpeed * deltaTime * 60;
+                moveVector.multiplyScalar(speedMultiplier);
+                
+                // Stamina-Verbrauch beim Sprinten
+                if(player.isRunning) {
+                    player.stamina = Math.max(0, player.stamina - SETTINGS.STAMINA_DRAIN * deltaTime);
+                    if(player.stamina <= 0) {
+                        player.isRunning = false;
+                    }
+                }
+            }
+            
+            // Schwerkraft
+            if(!player.isOnGround) {
+                player.velocity.y -= PHYSICS.GRAVITY * deltaTime;
+                player.velocity.y = Math.max(PHYSICS.TERMINAL_VELOCITY, player.velocity.y);
+            } else {
+                player.velocity.y = 0;
+                
+                // Springen
+                if(keys[' '] && !player.isJumping) {
+                    player.velocity.y = PHYSICS.JUMP_FORCE;
+                    player.isOnGround = false;
+                    player.isJumping = true;
+                }
+            }
+            
+            // Wende Geschwindigkeit an
+            player.velocity.x = moveVector.x;
+            player.velocity.z = moveVector.z;
+            
+            // Kollisionserkennung mit Terrain
+            checkCollisions(deltaTime);
+            
+            // Wende endgültige Position an
+            playerObj.position.x += player.velocity.x;
+            playerObj.position.z += player.velocity.z;
+            playerObj.position.y += player.velocity.y;
+            
+            // Begrenze Spielerposition
+            const boundary = 450;
+            playerObj.position.x = THREE.Math.clamp(playerObj.position.x, -boundary, boundary);
+            playerObj.position.z = THREE.Math.clamp(playerObj.position.z, -boundary, boundary);
+            
+            // Kameraposition aktualisieren
+            playerCamera.position.x = playerObj.position.x;
+            playerCamera.position.z = playerObj.position.z;
+            playerCamera.position.y = playerObj.position.y + 1.7;
+            
+            playerCamera.rotation.x = cameraRotationX;
+            playerCamera.rotation.y = cameraRotationY;
+            
+            // Bodenkontakt prüfen
+            checkGroundContact();
+        }
+        
+        function checkCollisions(deltaTime) {
+            // Terrain-Höhe an aktueller Position
+            const terrainHeight = getTerrainHeight(playerObj.position.x + player.velocity.x, 
+                                                   playerObj.position.z + player.velocity.z);
+            
+            // Schwimmen prüfen
+            player.isSwimming = terrainHeight < -1;
+            
+            if(player.isSwimming) {
+                // Wassersperre - langsamer im Wasser
+                player.velocity.multiplyScalar(0.5);
+                player.wet = Math.min(100, player.wet + 10 * deltaTime);
+            }
+            
+            // Kollision mit Bäumen, Felsen, etc.
+            checkResourceCollisions();
+        }
+        
+        function checkResourceCollisions() {
+            const playerPos = playerObj.position;
+            const collisionRadius = 0.5;
+            
+            // Prüfe Kollision mit Bäumen
+            for(const tree of trees) {
+                if(tree.mesh) {
+                    const distance = playerPos.distanceTo(tree.mesh.position);
+                    if(distance < collisionRadius + 0.5) {
+                        // Rückstoß bei Kollision
+                        const pushDirection = new THREE.Vector3()
+                            .subVectors(playerPos, tree.mesh.position)
+                            .normalize()
+                            .multiplyScalar(0.1);
+                        
+                        playerObj.position.add(pushDirection);
+                    }
+                }
+            }
+            
+            // Prüfe Kollision mit Felsen
+            for(const rock of rocks) {
+                if(rock.mesh) {
+                    const distance = playerPos.distanceTo(rock.mesh.position);
+                    if(distance < collisionRadius + 0.8) {
+                        const pushDirection = new THREE.Vector3()
+                            .subVectors(playerPos, rock.mesh.position)
+                            .normalize()
+                            .multiplyScalar(0.15);
+                        
+                        playerObj.position.add(pushDirection);
+                    }
+                }
+            }
+        }
+        
+        function checkGroundContact() {
+            const terrainHeight = getTerrainHeight(playerObj.position.x, playerObj.position.z);
+            
+            if(playerObj.position.y <= terrainHeight + 0.5) {
+                playerObj.position.y = terrainHeight + 0.5;
+                player.isOnGround = true;
+                player.isJumping = false;
+                
+                // Nässe trocknen, wenn an Land
+                if(!player.isSwimming) {
+                    player.wet = Math.max(0, player.wet - 5);
+                }
+            } else {
+                player.isOnGround = false;
+            }
+        }
+        
+        function getTerrainHeight(x, z) {
+            // Raycasting für präzise Höhenbestimmung
+            raycaster.set(
+                new THREE.Vector3(x, 1000, z),
+                new THREE.Vector3(0, -1, 0)
+            );
+            
+            const intersects = raycaster.intersectObject(ground);
+            if(intersects.length > 0) {
+                return intersects[0].point.y;
+            }
+            
+            // Fallback: mathematische Funktion
+            const distance = Math.sqrt(x*x + z*z);
+            let height = 0;
+            height += Math.sin(x * 0.002) * Math.cos(z * 0.002) * 100;
+            height += Math.sin(x * 0.01 + z * 0.008) * 30;
+            height += Math.sin(x * 0.005) * Math.sin(z * 0.005) * 20;
+            height += Math.sin(x * 0.05) * Math.cos(z * 0.03) * 5;
+            height += (Math.random() - 0.5) * 3;
+            
+            return Math.max(-2, height);
+        }
+        
+        // ========== SPIELLOGIK ==========
+        function updateGameLogic(deltaTime) {
+            if(!game.started) return;
+            
+            // Zeit und Wetter
+            updateTimeAndWeather(deltaTime);
+            
+            // Spielerstats
+            updatePlayerStats(deltaTime);
+            
+            // Ressourcen respawnen
+            updateResourceRespawn(deltaTime);
+            
+            // Tiere aktualisieren
+            updateAnimals(deltaTime);
+            
+            // Bau-Modus
+            if(player.isBuilding) {
+                updateBuildingPreview();
+            }
+            
+            // Interaktionen prüfen
+            checkInteractions();
+            
+            // UI aktualisieren
+            updateUI();
+        }
+        
+        function updateTimeAndWeather(deltaTime) {
+            // Zeit fortschreiten lassen (realistisch langsam)
+            game.time += deltaTime * 0.02; // 1 Minute Spielzeit ≈ 3 Sekunden Realzeit
+            
+            if(game.time >= 24) {
+                game.time = 0;
+                game.day++;
+                
+                // Neuer Tag Effekte
+                showActionMessage(`🌅 Tag ${game.day} beginnt`, 3000);
+                
+                // Wetter zufällig ändern
+                const weatherTypes = ['clear', 'cloudy', 'rainy', 'foggy'];
+                game.weather = weatherTypes[Math.floor(Math.random() * weatherTypes.length)];
+                
+                // Temperatur anpassen
+                if(game.time < 6 || game.time > 20) {
+                    game.temperature = 5 + Math.random() * 10; // Kühle Nacht
+                } else if(game.time > 12 && game.time < 15) {
+                    game.temperature = 25 + Math.random() * 10; // Warme Mittagszeit
+                } else {
+                    game.temperature = 15 + Math.random() * 10; // Normaltemperatur
+                }
+            }
+            
+            // Sonnen- und Mondposition aktualisieren
+            updateSunAndMoon();
+            
+            // Zeit-Anzeige aktualisieren
+            const hour = Math.floor(game.time);
+            const minute = Math.floor((game.time - hour) * 60);
+            const timeString = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+            const dayString = `Tag ${game.day} | ${game.weather === 'clear' ? '☀️' : game.weather === 'rainy' ? '🌧️' : '☁️'} ${Math.round(game.temperature)}°C`;
+            
+            document.getElementById('dayTime').innerHTML = `
+                <div style="font-size: 18px; color: #FFD700;">${timeString}</div>
+                <div style="font-size: 12px; color: #aaa;">${dayString}</div>
+            `;
+        }
+        
+        function updateSunAndMoon() {
+            // Sonnenposition basierend auf Tageszeit
+            const sunAngle = (game.time / 24) * Math.PI * 2 - Math.PI / 2;
+            const sunDistance = 500;
+            
+            sunLight.position.x = Math.cos(sunAngle) * sunDistance;
+            sunLight.position.y = Math.sin(sunAngle) * sunDistance + 200;
+            sunLight.position.z = Math.sin(sunAngle) * sunDistance;
+            
+            // Sonnenintensität (Nacht vs Tag)
+            if(game.time > 6 && game.time < 18) {
+                // Tag
+                const intensity = Math.max(0.3, Math.sin((game.time - 6) / 12 * Math.PI));
+                sunLight.intensity = intensity;
+                sunLight.color.setHSL(0.1, 0.8, intensity * 0.8);
+                moonLight.intensity = 0;
+            } else {
+                // Nacht
+                sunLight.intensity = 0.1;
+                moonLight.intensity = 0.3;
+                moonLight.color.setHSL(0.6, 0.3, 0.5);
+                
+                // Mondposition (gegenüber der Sonne)
+                moonLight.position.x = -sunLight.position.x * 0.5;
+                moonLight.position.y = Math.max(100, Math.abs(sunLight.position.y) * 0.5);
+                moonLight.position.z = -sunLight.position.z * 0.5;
+            }
+            
+            // Himmelsfarbe anpassen
+            let skyColor;
+            if(game.time > 6 && game.time < 18) {
+                // Tagesfarben
+                const timeOfDay = (game.time - 6) / 12;
+                if(timeOfDay < 0.25 || timeOfDay > 0.75) {
+                    // Morgen/Abend (Orange/Rot)
+                    skyColor = new THREE.Color().lerpColors(
+                        new THREE.Color(0xFF6B35),
+                        new THREE.Color(0x87CEEB),
+                        Math.abs(timeOfDay - 0.5) * 2
+                    );
+                } else {
+                    // Mittag (Blau)
+                    skyColor = new THREE.Color(0x87CEEB);
+                }
+            } else {
+                // Nachtfarben
+                skyColor = new THREE.Color(0x0A0A2A);
+            }
+            
+            scene.background = skyColor;
+            scene.fog.color.copy(skyColor);
+            scene.fog.near = game.time > 6 && game.time < 18 ? 100 : 50;
+            scene.fog.far = game.time > 6 && game.time < 18 ? 500 : 300;
+        }
+        
+        function updatePlayerStats(deltaTime) {
+            // Hunger (sehr langsam)
+            player.hunger = Math.max(0, player.hunger - SETTINGS.HUNGER_RATE * deltaTime);
+            
+            // Durst (etwas schneller)
+            player.thirst = Math.max(0, player.thirst - SETTINGS.THIRST_RATE * deltaTime);
+            
+            // Kälte-Effekt
+            const isNight = game.time < 6 || game.time > 18;
+            const isCold = game.temperature < 10 || (isNight && game.temperature < 15);
+            const isWet = player.wet > 50;
+            
+            if(isCold) {
+                player.cold = Math.min(100, player.cold + 5 * deltaTime);
+            } else {
+                player.cold = Math.max(0, player.cold - 10 * deltaTime);
+            }
+            
+            // Stamina regenerieren (wenn nicht sprintend)
+            if(!player.isRunning && player.stamina < player.maxStamina) {
+                player.stamina = Math.min(player.maxStamina, 
+                    player.stamina + SETTINGS.STAMINA_REGEN * deltaTime);
+            }
+            
+            // Gesundheitseffekte
+            let healthChange = 0;
+            
+            // Hunger/Durst Schaden
+            if(player.hunger <= 20) healthChange -= 1 * deltaTime;
+            if(player.hunger <= 10) healthChange -= 2 * deltaTime;
+            if(player.hunger <= 0) healthChange -= 5 * deltaTime;
+            
+            if(player.thirst <= 20) healthChange -= 2 * deltaTime;
+            if(player.thirst <= 10) healthChange -= 3 * deltaTime;
+            if(player.thirst <= 0) healthChange -= 8 * deltaTime;
+            
+            // Kälteschaden
+            if(player.cold > 50) healthChange -= 1 * deltaTime;
+            if(player.cold > 80) healthChange -= 3 * deltaTime;
+            
+            // Gesundheitsregeneration wenn gut genährt
+            if(player.hunger > 80 && player.thirst > 80 && player.cold < 30) {
+                healthChange += 2 * deltaTime;
+            }
+            
+            player.health = THREE.Math.clamp(player.health + healthChange, 0, player.maxHealth);
+            
+            // Tod prüfen
+            if(player.health <= 0) {
+                gameOver();
+            }
+            
+            // Statusmeldungen
+            if(player.hunger <= 20 && Math.random() < 0.01) {
+                showActionMessage("⚠️ Du hast Hunger!", 2000);
+            }
+            if(player.thirst <= 20 && Math.random() < 0.01) {
+                showActionMessage("⚠️ Du hast Durst!", 2000);
+            }
+            if(player.cold > 50 && Math.random() < 0.01) {
+                showActionMessage("🥶 Dir ist kalt!", 2000);
+            }
+        }
+        
+        function updateResourceRespawn(deltaTime) {
+            // Bäume respawnen
+            for(const tree of trees) {
+                if(!tree.mesh.visible && tree.respawnTime > 0) {
+                    tree.respawnTime -= deltaTime;
+                    if(tree.respawnTime <= 0) {
+                        tree.mesh.visible = true;
+                        tree.health = 200;
+                        tree.respawnTime = 300; // 5 Minuten
+                    }
+                }
+            }
+            
+            // Felsen respawnen
+            for(const rock of rocks) {
+                if(!rock.mesh.visible && rock.respawnTime > 0) {
+                    rock.respawnTime -= deltaTime;
+                    if(rock.respawnTime <= 0) {
+                        rock.mesh.visible = true;
+                        rock.health = 300;
+                        rock.respawnTime = 600; // 10 Minuten
+                    }
+                }
+            }
+            
+            // Büsche respawnen
+            for(const bush of bushes) {
+                if(!bush.mesh.visible && bush.respawnTime > 0) {
+                    bush.respawnTime -= deltaTime;
+                    if(bush.respawnTime <= 0) {
+                        bush.mesh.visible = true;
+                        bush.health = 50;
+                        bush.respawnTime = 180; // 3 Minuten
+                    }
+                }
+            }
+        }
+        
+        function updateAnimals(deltaTime) {
+            for(const animal of animals) {
+                if(animal.state === 'dead') continue;
+                
+                // Zufällige Bewegung
+                if(Math.random() < 0.01) {
+                    const moveX = (Math.random() - 0.5) * animal.speed * deltaTime * 10;
+                    const moveZ = (Math.random() - 0.5) * animal.speed * deltaTime * 10;
+                    
+                    const newX = animal.mesh.position.x + moveX;
+                    const newZ = animal.mesh.position.z + moveZ;
+                    const newHeight = getTerrainHeight(newX, newZ);
+                    
+                    if(newHeight > 5 && newHeight < 80) {
+                        animal.mesh.position.x = newX;
+                        animal.mesh.position.z = newZ;
+                        animal.mesh.position.y = newHeight;
+                        
+                        // In Bewegungsrichtung drehen
+                        if(Math.abs(moveX) > 0.1 || Math.abs(moveZ) > 0.1) {
+                            animal.mesh.rotation.y = Math.atan2(moveX, moveZ);
+                        }
+                    }
+                }
+                
+                // Flucht vor Spieler
+                const distanceToPlayer = animal.mesh.position.distanceTo(playerObj.position);
+                if(distanceToPlayer < 10 && animal.state !== 'fleeing') {
+                    animal.state = 'fleeing';
+                }
+                
+                if(animal.state === 'fleeing') {
+                    if(distanceToPlayer > 30) {
+                        animal.state = 'grazing';
+                    } else {
+                        // Von Spieler weg laufen
+                        const fleeDirection = new THREE.Vector3()
+                            .subVectors(animal.mesh.position, playerObj.position)
+                            .normalize()
+                            .multiplyScalar(animal.speed * deltaTime * 15);
+                        
+                        animal.mesh.position.x += fleeDirection.x;
+                        animal.mesh.position.z += fleeDirection.z;
+                        animal.mesh.rotation.y = Math.atan2(fleeDirection.x, fleeDirection.z);
+                    }
+                }
+            }
+        }
+        
+        function checkInteractions() {
+            // Raycast für Blickrichtung
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const intersects = raycaster.intersectObjects(scene.children, true);
+            
+            let interactionText = "";
+            let canInteract = false;
+            
+            if(intersects.length > 0) {
+                const intersect = intersects[0];
+                const distance = intersect.distance;
+                
+                if(distance < 5) {
+                    // Prüfe was getroffen wurde
+                    for(const tree of trees) {
+                        if(tree.mesh === intersect.object || tree.mesh.children.includes(intersect.object)) {
+                            interactionText = `Baum (${tree.health}/200 HP) - [E] zum Fällen`;
+                            canInteract = true;
+                            player.currentResource = tree;
+                            break;
+                        }
+                    }
+                    
+                    for(const rock of rocks) {
+                        if(rock.mesh === intersect.object || rock.mesh.children.includes(intersect.object)) {
+                            interactionText = `Felsen (${rock.health}/300 HP) - [E] zum Abbauen`;
+                            canInteract = true;
+                            player.currentResource = rock;
+                            break;
+                        }
+                    }
+                    
+                    for(const bush of bushes) {
+                        if(bush.mesh === intersect.object || bush.mesh.children.includes(intersect.object)) {
+                            interactionText = `Busch (${bush.health}/50 HP) - [E] zum Sammeln`;
+                            canInteract = true;
+                            player.currentResource = bush;
+                            break;
+                        }
+                    }
+                    
+                    for(const animal of animals) {
+                        if(animal.mesh === intersect.object || animal.mesh.children.includes(intersect.object)) {
+                            if(animal.state !== 'dead') {
+                                interactionText = `${animal.type === 'deer' ? 'Hirsch' : 'Wildschwein'} (${animal.health}/${animal.type === 'deer' ? 100 : 150} HP) - [E] zum Jagen`;
+                                canInteract = true;
+                                player.currentResource = animal;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            // Interaktions-Text anzeigen
+            if(interactionText && canInteract) {
+                showActionMessage(interactionText);
+            } else if(player.currentResource) {
+                player.currentResource = null;
+                hideActionMessage();
+            }
+        }
+        
+        function interactWithObject() {
+            if(!player.currentResource) return;
+            
+            const resource = player.currentResource;
+            let toolDamage = 5; // Handschaden
+            
+            // Werkzeugschaden berechnen
+            const currentTool = player.hotbar[player.hotbarIndex];
+            if(currentTool && currentTool.type === 'stoneAxe' && player.equipment.stoneAxe) {
+                toolDamage = 25;
+            } else if(currentTool && currentTool.type === 'stonePickaxe' && player.equipment.stonePickaxe) {
+                toolDamage = 30;
+            } else if(currentTool && currentTool.type === 'spear' && player.equipment.spear) {
+                toolDamage = 40;
+            }
+            
+            // Ressource schaden zufügen
+            resource.health -= toolDamage;
+            
+            if(resource.health <= 0) {
+                // Ressource zerstört
+                resource.mesh.visible = false;
+                
+                let message = "";
+                
+                switch(resource.type) {
+                    case 'tree':
+                        player.inventory.wood.count += resource.wood;
+                        message = `🪵 ${resource.wood} Holz erhalten`;
+                        resource.respawnTime = 300;
+                        break;
+                        
+                    case 'rock':
+                        player.inventory.stone.count += resource.stone;
+                        if(resource.metal) {
+                            player.inventory.metal.count += resource.metal;
+                            message = `🪨 ${resource.stone} Stein und ${resource.metal} Metall erhalten`;
+                        } else {
+                            message = `🪨 ${resource.stone} Stein erhalten`;
+                        }
+                        resource.respawnTime = 600;
+                        break;
+                        
+                    case 'bush':
+                        player.inventory.berries.count += resource.berries;
+                        player.inventory.cloth.count += resource.fiber;
+                        message = `🌿 ${resource.berries} Beeren und ${resource.fiber} Stoff erhalten`;
+                        resource.respawnTime = 180;
+                        break;
+                        
+                    case 'deer':
+                    case 'boar':
+                        player.inventory.rawMeat.count += resource.food;
+                        player.inventory.cloth.count += resource.leather;
+                        resource.state = 'dead';
+                        message = `🍖 ${resource.food} rohes Fleisch und ${resource.leather} Leder erhalten`;
+                        break;
+                }
+                
+                showActionMessage(message, 2000);
+                updateHotbar();
+                player.currentResource = null;
+            } else {
+                // Fortschritt anzeigen
+                const progress = Math.round((1 - resource.health / 
+                    (resource.type === 'tree' ? 200 : 
+                     resource.type === 'rock' ? 300 : 
+                     resource.type === 'bush' ? 50 : 
+                     resource.type === 'deer' ? 100 : 150)) * 100);
+                
+                showActionMessage(`${resource.type === 'tree' ? 'Baum' : 
+                                  resource.type === 'rock' ? 'Felsen' : 
+                                  resource.type === 'bush' ? 'Busch' : 
+                                  resource.type === 'deer' ? 'Hirsch' : 'Wildschwein'} - ${progress}%`, 500);
+            }
+            
+            // Stamina verbrauchen
+            player.stamina = Math.max(0, player.stamina - 5);
+        }
+        
+        // ========== UI FUNKTIONEN ==========
+        function selectHotbarSlot(index) {
+            player.hotbarIndex = index;
+            
+            // UI aktualisieren
+            const slots = document.querySelectorAll('.hotbar-slot');
+            slots.forEach((slot, i) => {
+                if(i === index) {
+                    slot.classList.add('active');
+                } else {
+                    slot.classList.remove('active');
+                }
+            });
+            
+            // Werkzeug wechseln
+            const tool = player.hotbar[index];
+            if(tool) {
+                showActionMessage(`Ausgewählt: ${getItemName(tool.type)}`, 1000);
+            }
+        }
+        
+        function getItemName(type) {
+            const names = {
+                'hand': 'Hände',
+                'stoneAxe': 'Steinaxt',
+                'stonePickaxe': 'Steinspitzhacke',
+                'spear': 'Speer',
+                'wood': 'Holz',
+                'stone': 'Stein',
+                'berries': 'Beeren'
+            };
+            return names[type] || type;
+        }
+        
+        function updateUI() {
+            // Gesundheitsleiste
+            const healthPercent = (player.health / player.maxHealth) * 100;
+            document.getElementById('healthBar').style.width = `${healthPercent}%`;
+            document.getElementById('healthValue').textContent = Math.round(player.health);
+            
+            // Hunger
+            document.getElementById('hungerBar').style.width = `${player.hunger}%`;
+            document.getElementById('hungerValue').textContent = Math.round(player.hunger);
+            
+            // Durst
+            document.getElementById('thirstBar').style.width = `${player.thirst}%`;
+            document.getElementById('thirstValue').textContent = Math.round(player.thirst);
+            
+            // Ausdauer
+            const staminaPercent = (player.stamina / player.maxStamina) * 100;
+            document.getElementById('staminaBar').style.width = `${staminaPercent}%`;
+            document.getElementById('staminaValue').textContent = Math.round(player.stamina);
+            
+            // Hotbar aktualisieren
+            updateHotbar();
+            
+            // Debug-Info
+            const debugText = `
+                Pos: ${playerObj.position.x.toFixed(1)}, ${playerObj.position.y.toFixed(1)}, ${playerObj.position.z.toFixed(1)}
+                Vel: ${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)}, ${player.velocity.z.toFixed(2)}
+                Ground: ${player.isOnGround ? 'Ja' : 'Nein'} | Run: ${player.isRunning ? 'Ja' : 'Nein'}
+                Inv: H=${player.inventory.wood.count} S=${player.inventory.stone.count} B=${player.inventory.berries.count}
+            `;
+            document.getElementById('debugInfo').textContent = debugText;
+        }
+        
+        function updateHotbar() {
+            const slots = document.querySelectorAll('.hotbar-slot');
+            
+            player.hotbar.forEach((item, index) => {
+                const slot = slots[index];
+                const countElement = slot.querySelector('.hotbar-count');
+                
+                if(item) {
+                    // Icon setzen
+                    slot.innerHTML = `
+                        <div class="slot-number">${index + 1}</div>
+                        <div style="font-size: 24px; margin-top: 8px;">${item.icon}</div>
+                        <div class="hotbar-count">${item.count > 1 ? item.count : ''}</div>
+                    `;
+                } else {
+                    // Leerer Slot
+                    slot.innerHTML = `
+                        <div class="slot-number">${index + 1}</div>
+                        <div class="hotbar-count"></div>
+                    `;
+                }
+            });
+            
+            // Aktiven Slot markieren
+            selectHotbarSlot(player.hotbarIndex);
+        }
+        
+        function showActionMessage(text, duration = 3000) {
+            actionMessage.textContent = text;
+            actionMessage.style.opacity = 1;
+            
+            if(duration > 0) {
+                clearTimeout(actionMessage.timeout);
+                actionMessage.timeout = setTimeout(() => {
+                    actionMessage.style.opacity = 0;
+                }, duration);
+            }
+        }
+        
+        function hideActionMessage() {
+            actionMessage.style.opacity = 0;
+        }
+        
+        // ========== CRAFTING FUNKTIONEN ==========
+        function toggleCrafting() {
+            const menu = document.getElementById('craftingMenu');
+            if(menu.style.display === 'block') {
+                menu.style.display = 'none';
+            } else {
+                menu.style.display = 'block';
+                updateCraftingMenu();
+            }
+        }
+        
+        function updateCraftingMenu() {
+            const content = document.getElementById('craftingContent');
+            content.innerHTML = '';
+            
+            // Rezepte nach Kategorie gruppieren
+            const categories = {};
+            recipes.forEach(recipe => {
+                if(!categories[recipe.category]) {
+                    categories[recipe.category] = [];
+                }
+                categories[recipe.category].push(recipe);
+            });
+            
+            // Kategorien anzeigen
+            for(const [category, recipesInCategory] of Object.entries(categories)) {
+                const categoryDiv = document.createElement('div');
+                categoryDiv.className = 'recipe-category';
+                
+                const categoryTitle = document.createElement('div');
+                categoryTitle.className = 'category-title';
+                categoryTitle.textContent = getCategoryName(category);
+                categoryDiv.appendChild(categoryTitle);
+                
+                const recipeGrid = document.createElement('div');
+                recipeGrid.className = 'recipe-grid';
+                
+                recipesInCategory.forEach(recipe => {
+                    const recipeDiv = document.createElement('div');
+                    recipeDiv.className = 'recipe-item';
+                    
+                    // Prüfe ob Spieler genug Ressourcen hat
+                    let canCraft = true;
+                    let costText = '';
+                    
+                    for(const [resource, amount] of Object.entries(recipe.requires)) {
+                        if(player.inventory[resource].count < amount) {
+                            canCraft = false;
+                        }
+                        costText += `${amount} ${getResourceName(resource)} `;
+                    }
+                    
+                    if(!canCraft) {
+                        recipeDiv.classList.add('disabled');
+                    } else {
+                        recipeDiv.onclick = () => craftItem(recipe);
+                    }
+                    
+                    recipeDiv.innerHTML = `
+                        <div>
+                            <div style="font-size: 20px;">${recipe.icon}</div>
+                            <div style="font-weight: bold; margin-top: 5px;">${recipe.name}</div>
+                            <div class="recipe-cost">${costText}</div>
+                        </div>
+                        <div style="color: ${canCraft ? '#4CAF50' : '#f44336'};">
+                            ${canCraft ? '⚒️' : '❌'}
+                        </div>
+                    `;
+                    
+                    recipeGrid.appendChild(recipeDiv);
+                });
+                
+                categoryDiv.appendChild(recipeGrid);
+                content.appendChild(categoryDiv);
+            }
+        }
+        
+        function getCategoryName(category) {
+            const names = {
+                'tools': '⚒️ Werkzeuge',
+                'weapons': '🗡️ Waffen',
+                'building': '🏗️ Bauen',
+                'survival': '🏕️ Überleben',
+                'medical': '🏥 Medizin',
+                'food': '🍖 Nahrung'
+            };
+            return names[category] || category;
+        }
+        
+        function getResourceName(resource) {
+            const names = {
+                'wood': 'Holz',
+                'stone': 'Stein',
+                'metal': 'Metall',
+                'cloth': 'Stoff',
+                'berries': 'Beeren',
+                'rawMeat': 'Rohes Fleisch'
+            };
+            return names[resource] || resource;
+        }
+        
+        function craftItem(recipe) {
+            // Ressourcen abziehen
+            for(const [resource, amount] of Object.entries(recipe.requires)) {
+                player.inventory[resource].count -= amount;
+            }
+            
+            // Ergebnis hinzufügen
+            for(const [item, amount] of Object.entries(recipe.result)) {
+                if(item === 'stoneAxe') {
+                    player.equipment.stoneAxe = { durability: recipe.durability };
+                    // Zu Hotbar hinzufügen
+                    for(let i = 1; i < 5; i++) {
+                        if(!player.hotbar[i]) {
+                            player.hotbar[i] = { type: 'stoneAxe', icon: '🪓', count: 1 };
+                            break;
+                        }
+                    }
+                } else if(item === 'stonePickaxe') {
+                    player.equipment.stonePickaxe = { durability: recipe.durability };
+                    for(let i = 1; i < 5; i++) {
+                        if(!player.hotbar[i]) {
+                            player.hotbar[i] = { type: 'stonePickaxe', icon: '⛏️', count: 1 };
+                            break;
+                        }
+                    }
+                } else if(item === 'spear') {
+                    player.equipment.spear = { durability: recipe.durability, damage: recipe.damage };
+                    for(let i = 1; i < 5; i++) {
+                        if(!player.hotbar[i]) {
+                            player.hotbar[i] = { type: 'spear', icon: '🗡️', count: 1 };
+                            break;
+                        }
+                    }
+                } else if(item === 'bandage') {
+                    player.inventory.bandage.count += amount;
+                } else if(item === 'cookedMeat') {
+                    player.inventory.cookedMeat.count += amount;
+                }
+            }
+            
+            showActionMessage(`✅ ${recipe.name} hergestellt!`, 2000);
+            updateHotbar();
+            updateCraftingMenu();
+            toggleCrafting();
+        }
+        
+        // ========== BAUMODUS ==========
+        function toggleBuildingMode() {
+            player.isBuilding = !player.isBuilding;
+            
+            if(player.isBuilding) {
+                player.buildingType = 'wood_wall';
+                createBuildingPreview();
+                showActionMessage("🏗️ Baumodus aktiviert - R: Rotieren, F: Platzieren, Q: Beenden", 3000);
+            } else {
+                if(player.buildingPreview) {
+                    scene.remove(player.buildingPreview);
+                    player.buildingPreview = null;
+                }
+                showActionMessage("Baumodus beendet", 1500);
+            }
+        }
+        
+        function createBuildingPreview() {
+            if(player.buildingPreview) {
+                scene.remove(player.buildingPreview);
+            }
+            
+            let geometry, material;
+            
+            switch(player.buildingType) {
+                case 'wood_wall':
+                    geometry = new THREE.BoxGeometry(2, 2, 0.2);
+                    material = new THREE.MeshLambertMaterial({ 
+                        color: 0x8B4513,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+                    break;
+                default:
+                    geometry = new THREE.BoxGeometry(1, 1, 1);
+                    material = new THREE.MeshLambertMaterial({ 
+                        color: 0xFF0000,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+            }
+            
+            player.buildingPreview = new THREE.Mesh(geometry, material);
+            player.buildingPreview.position.copy(playerObj.position);
+            player.buildingPreview.rotation.y = player.buildingRotation;
+            scene.add(player.buildingPreview);
+        }
+        
+        function updateBuildingPreview() {
+            if(!player.buildingPreview || !player.isBuilding) return;
+            
+            // Vorschau vor dem Spieler positionieren
+            const forward = new THREE.Vector3(0, 0, -1);
+            forward.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraRotationY);
+            forward.multiplyScalar(3);
+            
+            const previewX = playerObj.position.x + forward.x;
+            const previewZ = playerObj.position.z + forward.z;
+            const previewHeight = getTerrainHeight(previewX, previewZ) + 1;
+            
+            player.buildingPreview.position.set(previewX, previewHeight, previewZ);
+            player.buildingPreview.rotation.y = player.buildingRotation;
+            
+            // Prüfe ob Platzierung möglich ist
+            const canPlace = player.inventory.wood.count >= 300;
+            player.buildingPreview.material.color.setHex(canPlace ? 0x00FF00 : 0xFF0000);
+        }
+        
+        function placeBuilding() {
+            if(!player.isBuilding || !player.buildingPreview) return;
+            
+            // Ressourcen prüfen
+            if(player.inventory.wood.count < 300) {
+                showActionMessage("❌ Nicht genug Holz! (300 benötigt)", 2000);
+                return;
+            }
+            
+            // Ressourcen abziehen
+            player.inventory.wood.count -= 300;
+            
+            // Endgültiges Gebäude erstellen
+            const buildingGeometry = player.buildingPreview.geometry.clone();
+            const buildingMaterial = new THREE.MeshLambertMaterial({ 
+                color: 0x8B4513
+            });
+            
+            const building = new THREE.Mesh(buildingGeometry, buildingMaterial);
+            building.position.copy(player.buildingPreview.position);
+            building.rotation.copy(player.buildingPreview.rotation);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            
+            scene.add(building);
+            buildings.push(building);
+            
+            showActionMessage("🧱 Holzwand gebaut! -300 Holz", 2000);
+            updateHotbar();
+        }
+        
+        // ========== SPIELENDE ==========
+        function gameOver() {
+            showActionMessage(`💀 GAME OVER - Du hast ${game.day} Tage überlebt`, 0);
+            
+            // Spiel anhalten
+            game.started = false;
+            document.exitPointerLock();
+            
+            // Neustart-Button nach kurzer Zeit
+            setTimeout(() => {
+                if(confirm(`Spiel beendet! Du hast ${game.day} Tage überlebt.\nNeustart?`)) {
+                    location.reload();
+                }
+            }, 1000);
+        }
+        
+        // ========== HAUPTSPIELSCHLEIFE ==========
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const deltaTime = Math.min(clock.getDelta(), 0.1);
+            
+            if(game.started) {
+                updatePhysics(deltaTime);
+                updateGameLogic(deltaTime);
+            }
+            
+            renderer.render(scene, camera);
+        }
+        
+        // ========== SPIEL STARTEN ==========
+        window.addEventListener('load', () => {
+            console.log("Starte Rust-like Survival Spiel...");
+            init();
+            animate();
+        });
+    </script>
+</body>
+</html>
